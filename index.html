@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>泥煤酚模型 Peat Phenol Model</title>
+<style>
+:root{--bg:#171310;--panel:#241d17;--panel2:#2e251c;--ink:#f3e9d7;--mut:#c9b69a;--acc:#e08a3c;--acc2:#8fbf6f;--line:#4a3a2a;--bad:#b3261e}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+.age{background:var(--bad);color:#fff;text-align:center;font-weight:800;font-size:clamp(18px,4.5vw,28px);padding:14px 10px;letter-spacing:.08em}
+header{padding:22px 16px 6px;max-width:1080px;margin:auto}h1{margin:0;font-size:clamp(26px,6vw,42px)}h1 small{display:block;font-size:.45em;color:var(--acc);letter-spacing:.12em}
+.sub{color:var(--mut)}.tag{display:inline-block;background:#4a2f14;color:#ffd9a8;border:1px solid var(--acc);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+main{max-width:1080px;margin:auto;padding:14px 16px 30px;display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+label{display:block;font-size:14px;color:var(--mut)}label b{color:var(--ink);float:right}
+input[type=range]{width:100%;accent-color:var(--acc)}select{width:100%;padding:8px;border-radius:8px;background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+button{background:var(--panel2);color:var(--ink);border:1px solid var(--acc);border-radius:999px;padding:7px 14px;cursor:pointer;margin:3px}button:hover{background:#4a2f14}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--panel2);border-radius:12px;padding:12px;text-align:center}.kpi .v{font-size:26px;font-weight:800;color:var(--acc)}.kpi .k{font-size:13px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13px;overflow-x:auto;display:block}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--acc)}
+canvas{width:100%;height:280px;background:#120e0b;border-radius:10px}
+.note{font-size:13px;color:var(--mut)}footer{max-width:1080px;margin:auto;padding:18px 16px 34px;color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
+.bar{height:10px;background:#120e0b;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc))}
+</style>
+</head>
+<body>
+<div class="age">⚠ 未滿十八歲禁止飲酒</div>
+<header>
+<h1>泥煤酚模型<small>PEAT PHENOL MODEL</small></h1>
+<p class="sub">從泥煤煙燻麥芽、糖化、發酵、兩次蒸餾切酒，到橡木桶陳年與加水裝瓶——以連鎖傳遞係數追蹤每一種酚類化合物的 ppm 變化。 <span class="tag">示意模型</span></p>
+</header>
+<main>
+<section class="card">
+<h2>情境預設</h2>
+<div id="presets"></div>
+<p class="note">預設僅為示意模型參數組合，不代表任何特定酒廠的實際製程或產品數值。</p>
+</section>
+
+<section class="card"><h2>製程參數</h2><div class="grid" id="controls"></div></section>
+
+<section class="card"><h2>關鍵結果</h2><div class="kpis" id="kpis"></div>
+<p class="note" id="verdict"></p>
+<label>煙燻感知指數（對數尺度，示意）</label><div class="bar"><i id="smokeBar"></i></div></section>
+
+<section class="card"><h2>各階段總酚 ppm</h2><canvas id="chart" width="960" height="280"></canvas>
+<p class="note">長條為各階段總酚濃度（ppm，示意模型）。注意裝瓶加水會依酒精濃度比例稀釋酚類。</p></section>
+
+<section class="card"><h2>化合物 × 階段明細（ppm）</h2><div id="tableWrap"></div>
+<p class="note">傳遞係數為示意模型：糖化時部分酚留在麥糟、發酵時酵母吸附與轉化、蒸餾時依揮發性與切酒點保留、陳年時氧化／聚合／桶壁吸附造成指數衰減，天使分享的體積損失則部分抵銷濃度下降。</p></section>
+
+<section class="card"><h2>模型說明</h2>
+<p>每一種化合物 <i>i</i> 在每個階段乘上專屬傳遞係數：C<sub>下一階段</sub> = C<sub>本階段</sub> × T<sub>i</sub>。陳年階段為 C(t)=C<sub>0</sub>·e<sup>−k<sub>i</sub>t</sup> 再除以剩餘體積比例 (1−天使分享)<sup>t</sup>；裝瓶階段乘上 ABV<sub>裝瓶</sub>/ABV<sub>原桶</sub>。烘麥溫度會微調煙中酚類組成（高溫偏向甲酚類）。</p>
+<p class="note">實際酚類濃度受泥煤來源、煙燻條件、蒸餾器形狀、切酒、桶型與倉庫環境影響甚大；本頁所有數值皆為示意模型，僅供教育理解數量級與趨勢，不可作為品飲、生產或採購依據。</p>
+</section>
+</main>
+<footer>
+<p><strong>未滿十八歲禁止飲酒。</strong>飲酒過量，有害健康；酒後不開車。</p>
+<p>免責聲明：本站為非營利教育用途之示意模型，所有參數、傳遞係數與結果均為簡化估計，不代表任何酒廠、品牌或實際產品之檢測值，亦不構成飲酒、生產、投資或採購建議。酚類感官閾值因介質與個人差異而異。</p>
+</footer>
+<script>
+"use strict";
+/* 示意模型: compound properties.
+   frac: share of barley total phenols at reference kiln temp
+   mash/ferm: transfer coefficients; dist: spirit-still retention at reference cut
+   k: maturation decay /yr; thr: rough sensory threshold ppm (示意) */
+var COMPOUNDS=[
+ {id:"guaiacol",name:"癒創木酚 Guaiacol",note:"煙燻、藥水",frac:0.24,mash:0.88,ferm:0.92,dist:0.62,k:0.045,thr:0.05,tempShift:-0.10},
+ {id:"methylguaiacol",name:"4-甲基癒創木酚",note:"煙燻、辛香",frac:0.14,mash:0.87,ferm:0.91,dist:0.60,k:0.042,thr:0.08,tempShift:-0.04},
+ {id:"cresols",name:"甲酚類 Cresols",note:"瀝青、碘味",frac:0.26,mash:0.84,ferm:0.89,dist:0.55,k:0.038,thr:0.10,tempShift:0.22},
+ {id:"phenol",name:"苯酚 Phenol",note:"藥水、消毒水",frac:0.16,mash:0.90,ferm:0.93,dist:0.48,k:0.050,thr:0.20,tempShift:0.10},
+ {id:"syringol",name:"紫丁香酚 Syringol",note:"木煙、甜煙",frac:0.12,mash:0.85,ferm:0.90,dist:0.44,k:0.055,thr:0.15,tempShift:-0.16},
+ {id:"eugenol",name:"丁香酚 Eugenol",note:"丁香、辛香",frac:0.08,mash:0.82,ferm:0.88,dist:0.40,k:0.060,thr:0.06,tempShift:-0.06}
+];
+var STAGES=["麥芽 Barley","麥汁 Wort","酒醪 Wash","低酒 Low wines","新酒 New make","陳年原桶 Cask","裝瓶 Bottled"];
+function clamp(x,a,b){return Math.min(b,Math.max(a,x));}
+/* composition shifts slightly with kiln temperature, renormalised to sum 1 */
+function composition(kilnTempC){
+  var d=(kilnTempC-65)/35; /* -1..~1 */
+  var raw=COMPOUNDS.map(function(c){return Math.max(0.001,c.frac*(1+c.tempShift*d));});
+  var s=raw.reduce(function(a,b){return a+b;},0);
+  return raw.map(function(x){return x/s;});
+}
+/* cutFactor: heart cut width 0.5..1 (1 = wide/late cut keeps more phenols,
+   which concentrate toward tails). Wash-still transfer fixed-ish 0.92. */
+function stageModel(p){
+  p=p||{};
+  var barleyPpm=+p.barleyPpm||0, kiln=p.kilnTempC==null?65:+p.kilnTempC;
+  var mashEff=p.mashEff==null?1:+p.mashEff;       /* multiplier 0.7..1.1 */
+  var fermEff=p.fermEff==null?1:+p.fermEff;
+  var cut=p.cut==null?0.75:+p.cut;                /* 0.4 narrow .. 1 wide */
+  var years=p.years==null?10:+p.years;
+  var angel=p.angelShare==null?0.02:+p.angelShare; /* /yr volume loss */
+  var caskAdsorb=p.caskAdsorb==null?1:+p.caskAdsorb;/* >1 first-fill active cask */
+  var caskAbv=p.caskAbv==null?63.5:+p.caskAbv, bottleAbv=p.bottleAbv==null?46:+p.bottleAbv;
+  var comp=composition(kiln);
+  var cutFactor=0.55+0.6*cut; /* narrow cut keeps far fewer tail phenols */
+  var rows=COMPOUNDS.map(function(c,i){
+    var barley=barleyPpm*comp[i];
+    var wort=barley*clamp(c.mash*mashEff,0,0.99);
+    var wash=wort*clamp(c.ferm*fermEff,0,0.99);
+    var low=wash*0.92;
+    var spirit=low*clamp(c.dist*cutFactor,0.01,0.95);
+    var volLeft=Math.pow(1-angel,years);
+    var cask=years<=0?spirit:spirit*Math.exp(-c.k*caskAdsorb*years)/Math.max(0.2,volLeft);
+    /* concentration cannot exceed spirit by much: cap net at spirit*1.05 */
+    cask=Math.min(cask,spirit*1.05);
+    var bottled=caskAbv>0?cask*(bottleAbv/caskAbv):cask;
+    return {id:c.id,name:c.name,note:c.note,thr:c.thr,
+      values:[barley,wort,wash,low,spirit,cask,bottled]};
+  });
+  var totals=STAGES.map(function(_,s){
+    return rows.reduce(function(a,r){return a+r.values[s];},0);});
+  var bottled=totals[6];
+  /* log-scale smokiness index 0..100, 0.1ppm->~10, 30ppm->~95 (示意) */
+  var smoke=bottled<=0?0:clamp(38*Math.log10(1+bottled/0.12),0,100);
+  var overallRetention=barleyPpm>0?totals[4]/barleyPpm:0;
+  return {rows:rows,totals:totals,stages:STAGES.slice(),smokeIndex:smoke,
+    overallRetention:overallRetention,bottledPpm:bottled,newMakePpm:totals[4],caskPpm:totals[5]};
+}
+function totalAt(p,stageIdx){return stageModel(p).totals[stageIdx];}
+window.__app={COMPOUNDS:COMPOUNDS,STAGES:STAGES,composition:composition,
+  stageModel:stageModel,totalAt:totalAt};
+
+/* ---------- UI ---------- */
+var state={barleyPpm:45,kilnTempC:65,mashEff:1,fermEff:1,cut:0.75,years:10,
+  angelShare:0.02,caskAdsorb:1,caskAbv:63.5,bottleAbv:46};
+var CONTROLS=[
+ ["barleyPpm","麥芽總酚 (ppm)",0,200,1,function(v){return v+" ppm";}],
+ ["kilnTempC","烘麥溫度 (°C)",40,90,1,function(v){return v+" °C";}],
+ ["cut","酒心切取寬度（寬=多留酒尾酚）",0.4,1,0.01,function(v){return Math.round(v*100)+"%";}],
+ ["years","陳年年數",0,40,0.5,function(v){return v+" 年";}],
+ ["angelShare","天使分享 (%/年)",0,0.05,0.002,function(v){return (v*100).toFixed(1)+"%";}],
+ ["caskAdsorb","桶活性（初填桶吸附較強）",0.6,1.6,0.05,function(v){return "×"+(+v).toFixed(2);}],
+ ["caskAbv","原桶酒精濃度 (%ABV)",50,70,0.5,function(v){return v+"%";}],
+ ["bottleAbv","裝瓶酒精濃度 (%ABV)",40,65,0.5,function(v){return v+"%";}],
+ ["mashEff","糖化傳遞效率倍率",0.7,1.1,0.01,function(v){return "×"+(+v).toFixed(2);}],
+ ["fermEff","發酵傳遞效率倍率",0.7,1.1,0.01,function(v){return "×"+(+v).toFixed(2);}]
+];
+var PRESETS=[
+ ["無泥煤",{barleyPpm:1,cut:0.7,years:12,bottleAbv:43}],
+ ["輕泥煤高地風",{barleyPpm:12,cut:0.7,years:12,bottleAbv:46}],
+ ["重泥煤艾雷風",{barleyPpm:45,cut:0.78,years:10,bottleAbv:46}],
+ ["超重泥煤",{barleyPpm:140,cut:0.85,years:5,bottleAbv:57}],
+ ["老酒柔化",{barleyPpm:40,cut:0.75,years:25,bottleAbv:43}]
+];
+function el(id){return document.getElementById(id);}
+function fmt(x){return x>=10?x.toFixed(1):x>=1?x.toFixed(2):x.toFixed(3);}
+function buildControls(){
+  var wrap=el("controls"); if(!wrap)return;
+  CONTROLS.forEach(function(c){
+    var lab=document.createElement("label");
+    lab.innerHTML=c[1]+" <b id='v-"+c[0]+"'></b>";
+    var inp=document.createElement("input");
+    inp.type="range";inp.min=c[2];inp.max=c[3];inp.step=c[4];inp.value=state[c[0]];
+    inp.id="in-"+c[0];inp.setAttribute("aria-label",c[1]);
+    inp.addEventListener("input",function(){state[c[0]]=+inp.value;render();});
+    lab.appendChild(inp);wrap.appendChild(lab);
+  });
+  var pw=el("presets");
+  PRESETS.forEach(function(pr){
+    var b=document.createElement("button");b.textContent=pr[0];
+    b.addEventListener("click",function(){
+      Object.keys(pr[1]).forEach(function(k){state[k]=pr[1][k];
+        var i=el("in-"+k);if(i)i.value=state[k];});render();});
+    pw.appendChild(b);
+  });
+}
+function drawChart(totals){
+  try{
+    var cv=el("chart"); if(!cv||!cv.getContext)return;
+    var ctx=cv.getContext("2d"); if(!ctx)return;
+    var W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+    var max=Math.max.apply(null,totals.concat([1]));
+    var bw=W/totals.length;
+    totals.forEach(function(v,i){
+      var h=(H-70)*v/max;
+      ctx.fillStyle=i===6?"#8fbf6f":"#e08a3c";
+      ctx.fillRect(i*bw+14,H-40-h,bw-28,h);
+      ctx.fillStyle="#f3e9d7";ctx.font="15px sans-serif";ctx.textAlign="center";
+      ctx.fillText(fmt(v),i*bw+bw/2,H-48-h);
+      ctx.fillStyle="#c9b69a";ctx.font="13px sans-serif";
+      ctx.fillText(STAGES[i].split(" ")[0],i*bw+bw/2,H-16);
+    });
+  }catch(e){}
+}
+function render(){
+  CONTROLS.forEach(function(c){var s=el("v-"+c[0]);if(s)s.textContent=c[5](state[c[0]]);});
+  var r=stageModel(state);
+  el("kpis").innerHTML=
+    [["麥芽酚",fmt(r.totals[0])+" ppm"],["新酒酚",fmt(r.newMakePpm)+" ppm"],
+     ["原桶酚",fmt(r.caskPpm)+" ppm"],["裝瓶酚",fmt(r.bottledPpm)+" ppm"],
+     ["麥芽→新酒保留率",(r.overallRetention*100).toFixed(1)+"%"],
+     ["煙燻指數",r.smokeIndex.toFixed(0)+" / 100"]]
+    .map(function(k){return "<div class='kpi'><div class='v'>"+k[1]+"</div><div class='k'>"+k[0]+"</div></div>";}).join("");
+  el("smokeBar").style.width=r.smokeIndex+"%";
+  var level=r.bottledPpm<0.5?"幾乎無泥煤感":r.bottledPpm<3?"輕煙燻":r.bottledPpm<8?"明顯煙燻":r.bottledPpm<18?"重泥煤":"極重泥煤";
+  el("verdict").textContent="示意判讀：裝瓶總酚約 "+fmt(r.bottledPpm)+" ppm，屬「"+level+"」區間。陳年與加水是讓老酒泥煤感柔化的兩大因素。";
+  var html="<table><tr><th>化合物</th>"+STAGES.map(function(s){return "<th>"+s+"</th>";}).join("")+"<th>裝瓶/閾值</th></tr>";
+  r.rows.forEach(function(row){
+    html+="<tr><td>"+row.name+"<br><span class='note'>"+row.note+"</span></td>"+
+      row.values.map(function(v){return "<td>"+fmt(v)+"</td>";}).join("")+
+      "<td>×"+(row.values[6]/row.thr).toFixed(0)+"</td></tr>";});
+  html+="<tr><td><b>總酚</b></td>"+r.totals.map(function(v){return "<td><b>"+fmt(v)+"</b></td>";}).join("")+"<td></td></tr></table>";
+  el("tableWrap").innerHTML=html;
+  drawChart(r.totals);
+  window.__app.state=state;window.__app.lastResult=r;
+}
+buildControls();render();
+</script>
+</body>
+</html>
